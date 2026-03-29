@@ -1,0 +1,101 @@
+# =============================================================================
+# DriftGuard — Central Configuration
+# =============================================================================
+# All tunable parameters live here. Code reads this file — never hard-codes values.
+# This is a core MLOps practice: reproducibility requires config versioning.
+
+# ── Project ───────────────────────────────────────────────────────────────────
+project:
+  name: "driftguard"
+  version: "0.1.0"
+  seed: 42                          # global random seed for reproducibility
+
+# ── Data ──────────────────────────────────────────────────────────────────────
+data:
+  raw_dir: "data/raw"
+  processed_dir: "data/processed"
+  splits_dir: "data/splits"
+  reference_dir: "data/reference"   # frozen baseline for Evidently drift detection
+
+  dataset: "HDFS"                   # options: HDFS | BGL | Thunderbird
+  label_column: "label"             # 0 = Normal, 1 = Anomalous
+
+  # Stratified split ratios (must sum to 1.0)
+  train_ratio: 0.70
+  val_ratio: 0.15
+  test_ratio: 0.15
+
+# ── Preprocessing ─────────────────────────────────────────────────────────────
+preprocessing:
+  max_length: 512                   # transformer max token sequence length
+  drain3:
+    sim_thresh: 0.4                 # Drain3 similarity threshold for log clustering
+    depth: 4                        # depth of the prefix tree
+    max_children: 100
+
+  # Regex patterns to normalize noisy variable parts of log messages
+  normalization_patterns:
+    - pattern: "\\b(?:\\d{1,3}\\.){3}\\d{1,3}\\b"
+      replacement: "<IP>"
+    - pattern: "blk_-?\\d+"
+      replacement: "<BLOCK>"
+    - pattern: "\\b[0-9a-fA-F]{6,}\\b"
+      replacement: "<HEX>"
+    - pattern: "/[\\w./-]+"
+      replacement: "<PATH>"
+    - pattern: "\\d{4}-\\d{2}-\\d{2} \\d{2}:\\d{2}:\\d{2}"
+      replacement: "<DATETIME>"
+
+# ── Model ─────────────────────────────────────────────────────────────────────
+model:
+  name: "distilbert-base-uncased"   # swap to mistralai/Mistral-7B-v0.1 for Option B
+  num_labels: 2
+  dropout: 0.1
+
+  # Fine-tuning hyperparameters (we'll sweep these in Phase 2)
+  learning_rate: 3.0e-5
+  batch_size: 32
+  epochs: 5
+  warmup_steps: 500
+  weight_decay: 0.01
+  fp16: true                        # mixed precision — faster on GPU, same accuracy
+
+  # LoRA config (only used for Mistral-7B Option B)
+  lora:
+    r: 16
+    lora_alpha: 32
+    target_modules: ["q_proj", "v_proj"]
+    lora_dropout: 0.05
+
+# ── MLflow ────────────────────────────────────────────────────────────────────
+mlflow:
+  tracking_uri: "http://localhost:5000"
+  experiment_name: "driftguard-log-anomaly"
+  model_name: "driftguard-classifier"   # name in the Model Registry
+  artifact_location: "./mlruns"
+
+# ── Inference API ─────────────────────────────────────────────────────────────
+api:
+  host: "0.0.0.0"
+  port: 8000
+  workers: 1
+  max_batch_size: 64
+  model_stage: "Production"         # which MLflow Registry stage to load
+
+# ── Drift Detection ───────────────────────────────────────────────────────────
+drift:
+  check_interval_minutes: 60
+  data_drift_threshold: 0.3        # KS-test p-value threshold
+  confidence_drift_threshold: 0.7  # PSI threshold — mean confidence below this triggers alert
+  min_samples_for_check: 500       # don't run drift check on tiny windows
+
+# ── Self-Healing Pipeline ─────────────────────────────────────────────────────
+self_healing:
+  f1_improvement_threshold: 0.005  # new model must beat production by 0.5%
+  canary_traffic_percent: 10
+  canary_stable_minutes: 30
+
+# ── Monitoring ────────────────────────────────────────────────────────────────
+monitoring:
+  prometheus_port: 8001
+  grafana_port: 3000

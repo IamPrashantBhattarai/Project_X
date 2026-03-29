@@ -1,0 +1,36 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.backends.legacy:build"
+
+[project]
+name = "driftguard"
+version = "0.1.0"
+description = "LLM-Powered Log Anomaly Detection with Automated Self-Healing MLOps Pipeline"
+requires-python = ">=3.10"
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["src*"]
+
+# --- Ruff (linter + formatter, replaces flake8 + black + isort) ---
+[tool.ruff]
+line-length = 100
+target-version = "py310"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B"]   # pycodestyle, pyflakes, isort, pyupgrade, bugbear
+ignore = ["E501"]                       # line-length handled by formatter
+
+[tool.ruff.format]
+quote-style = "double"
+
+# --- Mypy (static type checker) ---
+[tool.mypy]
+python_version = "3.10"
+ignore_missing_imports = true
+strict = false
+
+# --- Pytest ---
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-v --tb=short"

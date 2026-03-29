@@ -1,0 +1,44 @@
+# =============================================================================
+# MLflow Tracking Server
+# =============================================================================
+# KEY CONCEPT: WHY DOCKER FOR MLFLOW?
+# ----------------------------------------
+# MLflow needs a persistent server that:
+#   1. Receives experiment metrics/params from training scripts
+#   2. Stores model artifacts
+#   3. Serves the web UI on :5000
+#
+# Running it in Docker means:
+#   - Same setup on every machine (your laptop, CI, cloud)
+#   - Easy to restart without losing experiment history
+#   - Isolated from your Python environment (no version conflicts)
+#
+# KEY CONCEPT: MULTI-STAGE BUILD (best practice)
+# ------------------------------------------------
+# Stage 1 (builder): install deps — large intermediate layer
+# Stage 2 (runtime): copy only what's needed — smaller final image
+# We skip multi-stage here because MLflow's image is already minimal,
+# but you'll see multi-stage in the inference service Dockerfile.
+
+FROM python:3.10-slim
+
+WORKDIR /mlflow
+
+# Install MLflow with its server extras
+RUN pip install --no-cache-dir mlflow==2.12.0
+
+# Artifacts stored inside the container at /mlflow/artifacts
+# In docker-compose we mount a host volume here so data persists
+# across container restarts
+RUN mkdir -p /mlflow/artifacts
+
+EXPOSE 5000
+
+# --backend-store-uri: where to store run metadata (SQLite here, Postgres in prod)
+# --default-artifact-root: where to store model files, plots, etc.
+# --host 0.0.0.0: listen on all interfaces (required inside Docker)
+CMD ["mlflow", "server", \
+     "--backend-store-uri", "sqlite:///mlflow/mlflow.db", \
+     "--default-artifact-root", "/mlflow/artifacts", \
+     "--host", "0.0.0.0", \
+     "--port", "5000"]

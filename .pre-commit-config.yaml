@@ -1,0 +1,52 @@
+# =============================================================================
+# Pre-commit Hooks Configuration
+# =============================================================================
+# KEY CONCEPT: PRE-COMMIT HOOKS
+# --------------------------------
+# A pre-commit hook runs BEFORE every `git commit`. If any check fails,
+# the commit is BLOCKED until you fix the issue.
+#
+# Why this matters for MLOps:
+#   - Prevents committing broken code that breaks CI/CD
+#   - Enforces consistent formatting (no "style wars" in code review)
+#   - Catches type errors before they hit production models
+#   - Prevents accidentally committing secrets/credentials
+#
+# Setup (run once):
+#   pip install pre-commit
+#   pre-commit install          ← installs hooks into .git/hooks/pre-commit
+#
+# To run manually on all files:
+#   pre-commit run --all-files
+
+repos:
+
+  # ── Ruff: fast Python linter + formatter (replaces flake8 + black + isort) ─
+  - repo: https://github.com/astral-sh/ruff-pre-commit
+    rev: v0.4.4
+    hooks:
+      - id: ruff                # lint — catches bugs, style issues
+        args: [--fix]           # auto-fix what it can
+      - id: ruff-format         # format — consistent code style
+
+  # ── Mypy: static type checking ─────────────────────────────────────────────
+  - repo: https://github.com/pre-commit/mirrors-mypy
+    rev: v1.9.0
+    hooks:
+      - id: mypy
+        additional_dependencies: [types-PyYAML, types-requests]
+        args: [--ignore-missing-imports]
+
+  # ── General file hygiene ───────────────────────────────────────────────────
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v4.6.0
+    hooks:
+      - id: trailing-whitespace     # remove trailing spaces
+      - id: end-of-file-fixer       # ensure files end with newline
+      - id: check-yaml              # validate YAML syntax
+      - id: check-json              # validate JSON syntax
+      - id: check-toml              # validate TOML syntax
+      - id: check-merge-conflict    # catch unresolved merge conflicts
+      - id: check-added-large-files # block files > 500KB (no datasets in git!)
+        args: ["--maxkb=500"]
+      - id: detect-private-key      # NEVER commit private keys

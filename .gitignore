@@ -1,0 +1,68 @@
+# =============================================================================
+# DriftGuard .gitignore
+# =============================================================================
+
+# ── Python ────────────────────────────────────────────────────────────────────
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+.Python
+*.egg-info/
+dist/
+build/
+.eggs/
+*.egg
+.venv/
+venv/
+env/
+
+# ── Jupyter ───────────────────────────────────────────────────────────────────
+.ipynb_checkpoints/
+*.ipynb_checkpoints
+
+# ── Data — NEVER commit raw or processed datasets to Git ─────────────────────
+# KEY CONCEPT: Data versioning belongs in DVC, not Git.
+# Large files break repo cloning and can't be diffed meaningfully.
+data/raw/
+data/processed/
+data/splits/
+data/reference/
+
+# ── Model artifacts — stored in MLflow, not Git ───────────────────────────────
+mlruns/
+*.pt
+*.pth
+*.bin
+*.safetensors
+*.pkl
+*.pickle
+models/
+
+# ── Environment / secrets — CRITICAL: never commit these ─────────────────────
+.env
+.env.*
+*.key
+*.pem
+secrets/
+
+# ── Docker volumes ────────────────────────────────────────────────────────────
+docker/volumes/
+
+# ── OS files ──────────────────────────────────────────────────────────────────
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# ── IDE ───────────────────────────────────────────────────────────────────────
+.vscode/settings.json
+.idea/
+*.swp
+*.swo
+
+# ── Testing / Coverage ────────────────────────────────────────────────────────
+.pytest_cache/
+.coverage
+htmlcov/
+.mypy_cache/
+.ruff_cache/

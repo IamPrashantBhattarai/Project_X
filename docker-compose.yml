@@ -1,0 +1,90 @@
+# =============================================================================
+# DriftGuard — Docker Compose (Phase 1: MLflow only)
+# =============================================================================
+# KEY CONCEPT: DOCKER COMPOSE
+# ----------------------------
+# Docker Compose lets you define and run MULTI-CONTAINER applications
+# with a single file. Instead of running 5 separate `docker run` commands
+# with complex networking flags, you write this YAML once and run:
+#   docker-compose up -d
+#
+# Services defined here grow with each phase:
+#   Phase 1:  mlflow
+#   Phase 3:  + inference_api
+#   Phase 4:  + prometheus, grafana, evidently
+#   Phase 5:  + streamlit dashboard
+#
+# KEY CONCEPT: NAMED VOLUMES
+# ---------------------------
+# Docker volumes persist data OUTSIDE the container lifecycle.
+# If you `docker-compose down` and `up` again, your MLflow experiments
+# are still there. Without volumes, everything is lost on container restart.
+#
+# KEY CONCEPT: NETWORKS
+# ----------------------
+# All services in the same Compose network can reach each other by
+# SERVICE NAME (not IP). So the inference API can call MLflow at:
+#   http://mlflow:5000
+# This is how microservices communicate in production too.
+
+version: "3.9"
+
+services:
+
+  # ── MLflow Tracking Server ───────────────────────────────────────────────────
+  mlflow:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.mlflow
+    container_name: driftguard-mlflow
+    ports:
+      - "5000:5000"       # http://localhost:5000  → MLflow UI
+    volumes:
+      - mlflow_data:/mlflow   # persist experiments + artifacts across restarts
+    networks:
+      - driftguard-net
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:5000/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+    restart: unless-stopped
+
+  # ── Prometheus (metrics collection) — added in Phase 4 ──────────────────────
+  # prometheus:
+  #   image: prom/prometheus:v2.51.0
+  #   container_name: driftguard-prometheus
+  #   ports:
+  #     - "9090:9090"
+  #   volumes:
+  #     - ./configs/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+  #     - prometheus_data:/prometheus
+  #   networks:
+  #     - driftguard-net
+  #   restart: unless-stopped
+
+  # ── Grafana (dashboards) — added in Phase 4 ─────────────────────────────────
+  # grafana:
+  #   image: grafana/grafana:10.4.0
+  #   container_name: driftguard-grafana
+  #   ports:
+  #     - "3000:3000"
+  #   volumes:
+  #     - grafana_data:/var/lib/grafana
+  #     - ./configs/grafana/dashboards:/etc/grafana/provisioning/dashboards
+  #   environment:
+  #     - GF_SECURITY_ADMIN_PASSWORD=driftguard
+  #   networks:
+  #     - driftguard-net
+  #   restart: unless-stopped
+
+# ── Named volumes ──────────────────────────────────────────────────────────────
+volumes:
+  mlflow_data:
+  # prometheus_data:
+  # grafana_data:
+
+# ── Network ────────────────────────────────────────────────────────────────────
+networks:
+  driftguard-net:
+    driver: bridge
